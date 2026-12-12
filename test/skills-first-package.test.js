@@ -5,7 +5,7 @@ import { Readable } from "node:stream";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildChannelInboundEventContext } from "openclaw/plugin-sdk/channel-inbound";
-import { createTypingCallbacks } from "openclaw/plugin-sdk/channel-reply-pipeline";
+import { createTypingCallbacks } from "openclaw/plugin-sdk/channel-outbound";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const expectedToolNames = [

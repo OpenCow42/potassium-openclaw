@@ -35,8 +35,8 @@ services without hand-rolling HTTP calls or exposing credentials in prompts.
 | Area | Capabilities |
 | --- | --- |
 | Discovery | List available domains, search operation metadata, describe API capabilities, and discover reviewed workflow coverage. |
-| kDrive | Resolve drives and folders, create directories or default files, upload local files, and verify results when mutations are allowed. |
-| Mail | List mailboxes and folders, review unread threads, read messages, move messages, and manage drafts through the Mail application API. |
+| kDrive | Resolve drives and folders, create files and directories, upload local files, and read file hashes with liquid-potassium 0.4.0 or later. |
+| Mail | Read and manage mailbox content through the Mail application API. List, create, and delete Mail Hosting aliases with liquid-potassium 0.4.0 or later. |
 | kChat | Post text or media, reply in threads, receive webhook or WebSocket events, publish typing indicators, and preserve inbound reply context. |
 | URL shortener | Check quota, list short links, create `chk.me` links, and update expiration dates. |
 | Policy | Apply domain allowlists, operation allowlists or denylists, and mutation blocking before SDK calls run. |

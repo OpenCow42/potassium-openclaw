@@ -71,6 +71,13 @@ allowed.
    Use `createDraft`, `updateDraft`, `deleteDraft`, `scheduleDraft`,
    `deleteSchedule`, or `cancelSend`. Set `confirm_mutating=true`.
 
+## Mail Hosting Aliases
+
+With liquid-potassium 0.4.0 or later, use `infomaniak_workflow_describe` and `infomaniak_workflow_run` with domain `mail`.
+
+- `listMailboxAliases` reads alias addresses and statuses from the Mail Hosting v2 route. Supply the numeric service ID as `service_mail` and the mailbox username as `mailbox`. Optional inputs are `search`, `page`, and `per_page`.
+- `createMailboxAlias` and `deleteMailboxAlias` also require the exact `alias`. Each call affects one alias and requires plugin permission and `confirm_mutating=true`.
+
 ## Result Summary
 
 For mailbox and folder discovery, summarize exact mailbox addresses, mailbox

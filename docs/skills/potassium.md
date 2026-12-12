@@ -43,6 +43,8 @@ Recommended order:
 5. Use `infomaniak_search`, `infomaniak_describe`, `infomaniak_discover`, and
    `infomaniak_call` only when no reviewed workflow fits.
 
+For kDrive hashes, use the `kdrive` workflow `getFileHash` with `drive_id` and `file_id`. It returns the hash and nullable multipart chunk size. For Mail Hosting aliases, use the `mail` workflows in [Mail Handling](mail-handling.md). These workflows require liquid-potassium 0.4.0 or later.
+
 ## Safety Model
 
 Potassium reads credentials from `INFOMANIAK_TOKEN` by default, or from the

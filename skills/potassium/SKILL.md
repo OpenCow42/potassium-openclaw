@@ -20,6 +20,18 @@ The plugin registers native OpenClaw tools through the `liquid-potassium` Node S
 4. Use `infomaniak_mail_application` for mailbox consumption and mail draft/message actions.
 5. Use `infomaniak_search`, `infomaniak_describe`, `infomaniak_discover`, and `infomaniak_call` only when no reviewed workflow action fits.
 
+## kDrive Hashes and Mail Hosting Aliases
+
+With liquid-potassium 0.4.0 or later, use `infomaniak_workflow_describe` to check availability, then `infomaniak_workflow_run` with these inputs.
+
+| Domain | Action | Input |
+| --- | --- | --- |
+| `kdrive` | `getFileHash` | `drive_id`, `file_id`. The response contains `hash` and nullable `chunk_size`. |
+| `mail` | `listMailboxAliases` | `service_mail`, `mailbox`. Optional `search`, `page`, and `per_page`. |
+| `mail` | `createMailboxAlias` or `deleteMailboxAlias` | `service_mail`, `mailbox`, `alias`. Plugin policy must permit mutations and the tool call must include `confirm_mutating=true`. |
+
+For aliases, `service_mail` is the numeric Mail Hosting service ID and `mailbox` is the mailbox username.
+
 ## Credentials
 
 - Do not ask the user to paste an Infomaniak bearer token into chat.

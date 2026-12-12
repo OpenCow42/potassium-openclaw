@@ -8,7 +8,7 @@ metadata: {"openclaw":{"requires":{"config":["plugins.entries.potassium.enabled"
 
 # Mail Handling
 
-Use this skill to inspect or modify Infomaniak Mail through `infomaniak_mail_application`.
+Use `infomaniak_mail_application` for mailbox content and `infomaniak_workflow_run` for Mail Hosting aliases when the installed SDK supports them.
 
 ## Safety
 
@@ -20,7 +20,14 @@ Use this skill to inspect or modify Infomaniak Mail through `infomaniak_mail_app
 - Modify Mail only when the user explicitly requested it.
 - Do not expose full message bodies unless the user asked to read them; summarize sender, subject, date, folder, unread state, and relevant ids by default.
 
-## Workflow
+## Mail Hosting Aliases
+
+With liquid-potassium 0.4.0 or later, use `infomaniak_workflow_describe` in the `mail` domain before calling `infomaniak_workflow_run`.
+
+- Use `listMailboxAliases` with the numeric Mail Hosting service ID (`service_mail`) and the mailbox username (`mailbox`). Pass `search`, `page`, or `per_page` as needed.
+- Use `createMailboxAlias` or `deleteMailboxAlias` with those inputs and the exact `alias`. Set `confirm_mutating=true` when the user explicitly requested the change and plugin policy permits it.
+
+## Mail Application Workflow
 
 1. Resolve the mailbox UUID.
    - Use a user-provided mailbox UUID when available.
