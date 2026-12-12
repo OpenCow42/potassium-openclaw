@@ -71,7 +71,10 @@ test("package declares a native OpenClaw plugin backed by the published liquid-p
   assert.equal(packageJson.openclaw?.install?.npmSpec, packageJson.name);
   assert.equal(packageJson.openclaw?.install?.defaultChoice, "clawhub");
   assert.equal(packageJson.openclaw?.install?.minHostVersion, ">=2026.6.6");
-  assert.equal(packageJson.dependencies?.["liquid-potassium"], "0.3.0");
+  const sdkVersion = packageJson.dependencies?.["liquid-potassium"];
+  assert.equal(sdkVersion, "0.4.0");
+  assert.equal(packageLock.packages?.[""]?.dependencies?.["liquid-potassium"], sdkVersion);
+  assert.equal(packageLock.packages?.["node_modules/liquid-potassium"]?.version, sdkVersion);
   assert.equal(packageJson.peerDependencies?.openclaw, ">=2026.6.6");
 
   assert.equal(nativeManifest.id, "potassium");
