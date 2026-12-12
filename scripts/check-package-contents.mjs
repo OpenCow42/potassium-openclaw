@@ -86,7 +86,7 @@ async function npmPackDryRun() {
     throw new Error(`Unable to parse npm pack --dry-run --json output: ${error.message}\n${stdout}`);
   }
 
-  const [packInfo] = packResults;
+  const [packInfo] = Array.isArray(packResults) ? packResults : Object.values(packResults ?? {});
   if (!packInfo || !Array.isArray(packInfo.files)) {
     fail("npm pack --dry-run --json did not return a package file list");
   }

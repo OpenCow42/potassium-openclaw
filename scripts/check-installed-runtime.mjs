@@ -48,7 +48,7 @@ async function npmPack(packageDir) {
     throw new Error(`Unable to parse npm pack --json output: ${error.message}\n${stdout}`);
   }
 
-  const [packageInfo] = packageResults;
+  const [packageInfo] = Array.isArray(packageResults) ? packageResults : Object.values(packageResults ?? {});
   if (!packageInfo?.filename) {
     throw new Error("npm pack --json did not return a package filename");
   }
