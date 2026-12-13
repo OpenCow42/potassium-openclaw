@@ -20,6 +20,12 @@ The plugin registers native OpenClaw tools through the `liquid-potassium` Node S
 4. Use `infomaniak_mail_application` for mailbox consumption and mail draft/message actions.
 5. Use `infomaniak_search`, `infomaniak_describe`, `infomaniak_discover`, and `infomaniak_call` only when no reviewed workflow action fits.
 
+## Route to a focused skill
+
+- Use `kdrive-browsing` for indexed search, directory pagination, and file activity. Use `kdrive-writing` for an explicitly requested change.
+- Use `mail-handling` for Mail Hosting delivery logs and entry status, as well as mailbox content and aliases.
+- Use `public-cloud` for planning catalogs and account inventory across Kubernetes, Database Service, S3 Object Storage, and Media Converter.
+
 ## kDrive Hashes and Mail Hosting Aliases
 
 With liquid-potassium 0.4.0 or later, use `infomaniak_workflow_describe` to check availability, then `infomaniak_workflow_run` with these inputs.

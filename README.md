@@ -170,8 +170,10 @@ and policy allows the operation.
 Skill-specific guidance lives in dedicated files under `docs/skills/`:
 
 - [General Potassium guidance](docs/skills/potassium.md)
+- [kDrive browsing and search](skills/kdrive-browsing/SKILL.md)
 - [kDrive writing](docs/skills/kdrive-writing.md)
-- [Mail handling](docs/skills/mail-handling.md)
+- [Mail handling](docs/skills/mail-handling.md) and [delivery diagnostics](skills/mail-handling/SKILL.md#mail-hosting-delivery-diagnostics)
+- [Public Cloud inventory and planning](skills/public-cloud/SKILL.md)
 - [kChat posting](docs/skills/kchat-posting.md)
 - [URL shortener](docs/skills/url-shortener.md)
 
