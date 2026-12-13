@@ -34,8 +34,5 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Check package contents
-        run: npm run pack:check
-
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Check package contents and audit production dependencies
+        run: npm run pack:check -- --audit

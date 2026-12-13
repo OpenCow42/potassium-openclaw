@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -10,25 +10,45 @@ const execFileAsync = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const installRoot = await mkdtemp(join(tmpdir(), "potassium-openclaw-install-"));
 const maxBuffer = 10 * 1024 * 1024;
+const audit = process.argv.includes("--audit");
 
 try {
   const packageDir = join(installRoot, "package");
-  const extensionDir = join(installRoot, "extension");
+  const consumerDir = join(installRoot, "consumer");
   await mkdir(packageDir);
-  await mkdir(extensionDir);
+  await mkdir(consumerDir);
 
   const packageInfo = await npmPack(packageDir);
-  await execFileAsync("tar", ["-xzf", join(packageDir, packageInfo.filename), "--strip-components=1", "-C", extensionDir], {
-    maxBuffer,
-  });
-  await execFileAsync("npm", ["install", "--omit=dev", "--ignore-scripts", "--package-lock=false", "--no-audit", "--no-fund"], {
-    cwd: extensionDir,
+  const archive = join(packageDir, packageInfo.filename);
+  await execFileAsync("npm", ["install", archive, "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], {
+    cwd: consumerDir,
     maxBuffer,
   });
 
-  const extensionRequire = createRequire(join(extensionDir, "index.js"));
+  const installedExtension = join(consumerDir, "node_modules", "@opencow42", "potassium-openclaw");
+  const installedHost = join(consumerDir, "node_modules", "openclaw");
+  for (const hostPath of [installedHost, join(installedExtension, "node_modules", "openclaw")]) {
+    try {
+      await lstat(hostPath);
+      throw new Error("Production installation unexpectedly installed OpenClaw");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+  if (audit) {
+    const { stdout } = await execFileAsync("npm", ["audit", "--omit=dev", "--audit-level=high"], {
+      cwd: consumerDir,
+      maxBuffer,
+    });
+    console.log(stdout.trim());
+  }
+
+  // Simulate the host supplying its own OpenClaw installation to the plugin.
+  await symlink(join(repositoryRoot, "node_modules", "openclaw"), installedHost, "junction");
+
+  const extensionRequire = createRequire(join(installedExtension, "index.js"));
   extensionRequire.resolve("liquid-potassium");
-  await import(pathToFileURL(join(extensionDir, "index.js")).href);
+  await import(pathToFileURL(join(installedExtension, "index.js")).href);
 
   console.log(`Installed runtime smoke check passed: ${packageInfo.filename}`);
 } finally {

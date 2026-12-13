@@ -49,7 +49,7 @@ test("package declares a native OpenClaw plugin backed by the published liquid-p
   assert.equal(packageJson.name, "@opencow42/potassium-openclaw");
   assert.equal(packageLock.name, packageJson.name);
   assert.equal(packageLock.packages?.[""]?.name, packageJson.name);
-  assert.equal(packageJson.version, "0.6.2");
+  assert.equal(packageJson.version, "0.6.3");
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages?.[""]?.version, packageJson.version);
   assert.equal(packageJson.description, packageDescription);
@@ -72,10 +72,12 @@ test("package declares a native OpenClaw plugin backed by the published liquid-p
   assert.equal(packageJson.openclaw?.install?.defaultChoice, "clawhub");
   assert.equal(packageJson.openclaw?.install?.minHostVersion, ">=2026.6.6");
   const sdkVersion = packageJson.dependencies?.["liquid-potassium"];
-  assert.equal(sdkVersion, "0.5.0");
+  assert.equal(sdkVersion, "0.5.1");
   assert.equal(packageLock.packages?.[""]?.dependencies?.["liquid-potassium"], sdkVersion);
   assert.equal(packageLock.packages?.["node_modules/liquid-potassium"]?.version, sdkVersion);
   assert.equal(packageJson.peerDependencies?.openclaw, ">=2026.6.6");
+  assert.equal(packageJson.peerDependenciesMeta?.openclaw?.optional, true);
+  assert.equal(packageLock.packages?.[""]?.peerDependenciesMeta?.openclaw?.optional, true);
 
   assert.equal(nativeManifest.id, "potassium");
   assert.equal(nativeManifest.version, packageJson.version);
