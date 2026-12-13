@@ -1,6 +1,6 @@
 ---
 name: mail-handling
-description: Use Infomaniak Mail through Potassium's native OpenClaw tools backed by the liquid-potassium Node SDK. Use when an agent needs to list mailboxes or folders, read threads or messages, create drafts, move messages between folders, handle unread mail, or work with Mail while following Infomaniak token safety rules.
+description: Read or manage Infomaniak mailbox content, drafts, and folders, work with Mail Hosting aliases, or investigate sent and received delivery status using Potassium's native OpenClaw tools.
 homepage: https://github.com/OpenCow42/potassium-openclaw
 user-invocable: true
 metadata: {"openclaw":{"requires":{"config":["plugins.entries.potassium.enabled"],"env":["INFOMANIAK_TOKEN"]},"primaryEnv":"INFOMANIAK_TOKEN"}}
@@ -8,7 +8,7 @@ metadata: {"openclaw":{"requires":{"config":["plugins.entries.potassium.enabled"
 
 # Mail Handling
 
-Use `infomaniak_mail_application` for mailbox content and `infomaniak_workflow_run` for Mail Hosting aliases when the installed SDK supports them.
+Use `infomaniak_mail_application` for mailbox content and `infomaniak_workflow_run` for Mail Hosting aliases and delivery diagnostics.
 
 ## Safety
 
@@ -26,6 +26,22 @@ With liquid-potassium 0.4.0 or later, use `infomaniak_workflow_describe` in the 
 
 - Use `listMailboxAliases` with the numeric Mail Hosting service ID (`service_mail`) and the mailbox username (`mailbox`). Pass `search`, `page`, or `per_page` as needed.
 - Use `createMailboxAlias` or `deleteMailboxAlias` with those inputs and the exact `alias`. Set `confirm_mutating=true` when the user explicitly requested the change and plugin policy permits it.
+
+## Mail Hosting Delivery Diagnostics
+
+Use this read-only workflow to investigate delivery status, delays, or failures. With liquid-potassium 0.5.0 or later, describe the requested action with `infomaniak_workflow_describe`, then run it in the `mail` domain.
+
+1. Resolve the Mail Hosting service ID (`service_mail`) and mailbox username (`mailbox`). If only an address is known, use `infomaniak_mail_application` with `listUserMailboxes`, match the exact address, and take its numeric `hosting_id` as `service_mail`. Use the mailbox username when available, or take the part of the matched address before `@`. Ask for the target if the match is ambiguous or lacks the service ID.
+2. Run `listDeliveryLogs` with that mailbox, explicit `direction` (`sent` or `received`), and a bounded range as Unix seconds in `start_at` and `end_at`. Use `page` and `per_page` if needed. The workflow checks log access before listing entries.
+3. Run `getDeliveryLogStatus` for a matching entry. Use the same mailbox and direction, pass the entry's `id` as `message_id`, and pass its own Unix-second `date`. Keep the opaque ID exactly as returned. This action also checks log access.
+
+These fixture values represent a received delivery-log entry.
+
+```json
+{"domain":"mail","action":"getDeliveryLogStatus","input":{"service_mail":41,"mailbox":"example","direction":"received","message_id":"log-entry-id","date":1700000000}}
+```
+
+Summarize the observed delivery status and any relevant status code. Report missing entries, denied access, and request errors separately from delivery outcomes. Keep opaque IDs, recipient lists, and raw log payloads out of summaries unless needed for the request.
 
 ## Mail Application Workflow
 

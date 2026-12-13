@@ -32,7 +32,7 @@ Use this skill to create or modify kDrive content through `infomaniak_workflow_*
    - Use a user-provided directory id when available.
    - Treat root, commonly file id `1`, as read-only.
    - If the user asks for the default writable location, run action `findPrivateFolder`.
-   - Use action `listDirectory` to inspect known directories.
+   - Use action `listDirectory` to inspect known directories. Follow the `kdrive-browsing` skill for indexed search and cursor pagination when resolving a target.
    - If `Private` is missing or ambiguous, ask for the target directory id.
 
 3. Create a directory only when explicitly requested.

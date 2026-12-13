@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createInfomaniakClient } from "liquid-potassium";
 
 const skillsRoot = fileURLToPath(new URL("../skills/", import.meta.url));
 const allowedOpenClawMetadataKeys = new Set(["requires", "primaryEnv"]);
@@ -35,6 +36,36 @@ test("bundled skills target the native Potassium plugin tools", async () => {
     assert.equal(markdown.includes("managed `exec`"), false, `${skillName} must not teach managed exec for Infomaniak API work`);
     assert.equal(markdown.includes("`pot`"), false, `${skillName} must not reference an external command`);
     assert.match(markdown, /infomaniak_(workflow|mail|search|describe|discover|call|domains)/, `${skillName} must reference registered Infomaniak tools`);
+  }
+});
+
+test("documented read workflow examples run against the pinned SDK", async () => {
+  const skillNames = ["kdrive-browsing", "mail-handling", "public-cloud"];
+  const client = createInfomaniakClient({
+    token: "fixture",
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      assert.equal(request.method, "GET");
+      return Response.json({ result: "success", data: true });
+    },
+  });
+
+  for (const skillName of skillNames) {
+    const markdown = await readFile(join(skillsRoot, skillName, "SKILL.md"), "utf8");
+    const examples = [...markdown.matchAll(/^```json\n([\s\S]*?)\n```$/gm)]
+      .map(([, example]) => JSON.parse(example))
+      .filter((example) => example?.domain && example.action);
+    assert.ok(examples.length, `${skillName} must include a workflow example`);
+
+    for (const example of examples) {
+      const action = client.workflows.describeAction(example.domain, example.action);
+      const inputNames = new Set(action.input.map(({ name }) => name));
+      assert.equal(action.mutating, false, action.id);
+      for (const field of Object.keys(example.input)) {
+        assert.ok(inputNames.has(field), `${action.id} has no input named ${field}`);
+      }
+      await client.workflows.run(example);
+    }
   }
 });
 
