@@ -30,6 +30,15 @@ and prefer kChat outgoing webhooks.
 Use `receiveMode: "both"` during migrations or debugging, and `disabled` when
 the channel should only send outbound messages.
 
+## Thread Context
+
+For a reply with a native thread and timestamp, Potassium reads earlier
+accessible posts from that thread. It supplies up to 12 messages in
+chronological order, with up to 600 characters from each. The snapshot can
+include the root post even when it falls outside the recent reply window.
+If the history read fails, OpenClaw processes the current reply with its
+existing thread route.
+
 ## Response Modes
 
 The default response policy is `responseMode: "mentions"`. In mention mode,

@@ -2,6 +2,7 @@ import { buildJsonPluginConfigSchema, definePluginEntry } from "openclaw/plugin-
 import { createChannelPluginBase } from "openclaw/plugin-sdk/channel-core";
 import { createAccountStatusSink, createMessageReceiptFromOutboundResults, defineChannelMessageAdapter } from "openclaw/plugin-sdk/channel-outbound";
 import { loadOutboundMediaFromUrl } from "openclaw/plugin-sdk/outbound-media";
+import { buildHistoryContextFromEntries } from "openclaw/plugin-sdk/reply-history";
 import { resolveThreadSessionKeys } from "openclaw/plugin-sdk/routing";
 import { isRequestBodyLimitError, readRequestBodyWithLimit, requestBodyErrorToText } from "openclaw/plugin-sdk/webhook-ingress";
 import {
@@ -824,7 +825,7 @@ export function createPotassiumKchatWebhookHandler(options = {}) {
         client: options.client,
         createClient: options.createClient,
         fetch: options.fetch,
-        token: options.token,
+        token: options.token ?? readKchatBearerTokenFromEnv(channelConfig, options.env ?? globalThis.process?.env),
         log: options.log,
         responseGateState,
       });
@@ -964,7 +965,7 @@ export async function dispatchKchatInboundWebhookEvent({
         textForCommands: inbound.textForCommands,
         raw: inbound.raw,
       }),
-      resolveTurn: (input) => {
+      resolveTurn: async (input) => {
         const replyRoute = resolveKchatInboundReplyRoute(inbound);
         const peer = {
           kind: "channel",
@@ -985,6 +986,7 @@ export async function dispatchKchatInboundWebhookEvent({
           baseSessionKey: route.sessionKey,
           threadRootId: replyRoute.threadRootId,
         });
+        const history = await resolveKchatThreadHistory({ inbound, channelConfig, client, createClient, fetch, token });
         const replyPipeline = createKchatInboundReplyPipeline({
           cfg,
           channelConfig,
@@ -1022,10 +1024,18 @@ export async function dispatchKchatInboundWebhookEvent({
           message: {
             rawBody: input.rawText,
             body: input.rawText,
-            bodyForAgent: input.textForAgent,
+            bodyForAgent: history.length ? buildHistoryContextFromEntries({
+              entries: history,
+              currentMessage: input.textForAgent,
+              historyKind: "recent",
+              excludeLast: false,
+              formatEntry: (entry) => `${entry.sender}: ${entry.body}`,
+            }) : input.textForAgent,
+            ...(inbound.rootId && inbound.postId ? { inboundHistory: history } : {}),
             commandBody: input.textForCommands,
             inboundEventKind: "user_request",
           },
+          ...(inbound.rootId && inbound.postId ? { sessionTranscript: { historyLimit: 12, historyKind: "recent" } } : {}),
           extra: {
             kchat: inbound.raw,
             ...(replyRoute.threadRootId ? { KchatRootId: replyRoute.threadRootId } : {}),
@@ -2771,6 +2781,53 @@ function resolveKchatWebhookTimestamp(payload) {
 
 function hasKchatInboundReplyRoute(inbound) {
   return Boolean(readOptionalString(inbound?.channelId));
+}
+
+// Only read the current thread with explicitly supplied credentials. The caller's
+// account and the server's read_channel checks define the accessible snapshot.
+async function resolveKchatThreadHistory({ inbound, channelConfig, client, createClient, fetch, token }) {
+  const rootId = readOptionalString(inbound.rootId);
+  const postId = readOptionalString(inbound.postId);
+  const channelId = readOptionalString(inbound.channelId);
+  const timestamp = inbound.timestamp;
+  if (!rootId || !postId || rootId === postId || !channelId || !Number.isFinite(timestamp) || timestamp <= 0 ||
+      (!client && !createClient && !readOptionalString(token))) return [];
+  const signal = AbortSignal.timeout(1500);
+  try {
+    const operations = resolveKchatOperations(resolveKchatClient({ channelConfig, client, createClient, fetch, token }));
+    if (typeof operations.getpostthread !== "function") return [];
+    const bounded = (promise) => Promise.race([promise, new Promise((_, reject) => {
+      if (signal.aborted) reject(new Error("timeout"));
+      else signal.addEventListener("abort", () => reject(new Error("timeout")), { once: true });
+    })]);
+    const result = await bounded(operations.getpostthread({
+      path: { post_id: rootId }, query: { perPage: 12, fromCreateAt: timestamp, direction: "up" }, signal,
+    }));
+    if (!isRecord(result) || !isRecord(result.posts)) return [];
+    const posts = Object.values(result.posts);
+    if (!posts.some((post) => isRecord(post) && post.id === rootId) && typeof operations.getpost === "function") {
+      try { posts.push(await bounded(operations.getpost({ path: { post_id: rootId }, signal }))); } catch { /* Optional root. */ }
+    }
+    const seen = new Set();
+    const entries = posts.flatMap((post) => {
+      if (!isRecord(post)) return [];
+      const id = readOptionalString(post.id);
+      const sender = readOptionalString(post.user_id);
+      const body = readOptionalString(post.message);
+      const created = post.create_at;
+      if (!id || seen.has(id) || id === postId || !sender || !body || post.channel_id !== channelId ||
+          !(id === rootId ? !readOptionalString(post.root_id) : post.root_id === rootId) ||
+          !Number.isFinite(created) || created <= 0 || created >= timestamp ||
+          (post.delete_at !== undefined && post.delete_at !== 0)) return [];
+      seen.add(id);
+      return [{ sender: sender.slice(0, 128), body: body.slice(0, 600), timestamp: created, messageId: id }];
+    }).sort((a, b) => a.timestamp - b.timestamp || a.messageId.localeCompare(b.messageId));
+    const root = entries.find((entry) => entry.messageId === rootId);
+    const recent = entries.filter((entry) => entry.messageId !== rootId).slice(root ? -11 : -12);
+    return root ? [root, ...recent].sort((a, b) => a.timestamp - b.timestamp || a.messageId.localeCompare(b.messageId)) : recent;
+  } catch {
+    return [];
+  }
 }
 
 function resolveKchatInboundReplyRoute(inbound) {

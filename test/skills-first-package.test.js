@@ -1108,7 +1108,7 @@ test("kChat inbound without channel_id fails safely instead of using defaultChan
     inbound,
   });
 
-  assert.throws(
+  await assert.rejects(
     () => inboundRuns[0].adapter.resolveTurn(inboundRuns[0].adapter.ingest()),
     /did not include channel_id/,
   );
@@ -1119,7 +1119,7 @@ test("kChat inbound without channel_id fails safely instead of using defaultChan
   const handlerRuntime = createKchatRuntimeStub({ inboundRuns: handlerRuns, routeCalls: handlerRouteCalls });
   handlerRuntime.channel.inbound.run = async (params) => {
     handlerRuns.push(params);
-    params.adapter.resolveTurn(params.adapter.ingest());
+    await params.adapter.resolveTurn(params.adapter.ingest());
   };
   const handler = createPotassiumKchatWebhookHandler({
     cfg: { channels: { kchat: { defaultChannel: "id:configured-default-channel", responseMode: "all" } } },
@@ -3314,3 +3314,60 @@ function jsonResponse(payload) {
     },
   });
 }
+
+test("kChat shared inbound selects bounded earlier same-thread history", async () => {
+  const { dispatchKchatInboundWebhookEvent, normalizeKchatOutgoingWebhookPayload } = await import("../index.js");
+  const requests = [];
+  const timestamp = 1710000003000;
+  const posts = {
+    root: { id: "root", channel_id: "channel", user_id: "alice", message: "root text", create_at: timestamp - 2000, delete_at: 0 },
+    earlier: { id: "earlier", root_id: "root", channel_id: "channel", user_id: "bob", message: "earlier text", create_at: timestamp - 1000, delete_at: 0 },
+    current: { id: "current", root_id: "root", channel_id: "channel", user_id: "bob", message: "current text", create_at: timestamp },
+    other: { id: "other", root_id: "root", channel_id: "wrong", user_id: "bob", message: "wrong", create_at: timestamp - 2000 },
+    thread: { id: "thread", root_id: "wrong", channel_id: "channel", user_id: "bob", message: "wrong thread", create_at: timestamp - 2000 },
+    deleted: { id: "deleted", root_id: "root", channel_id: "channel", user_id: "bob", message: "deleted", create_at: timestamp - 2000, delete_at: 10 },
+    future: { id: "future", root_id: "root", channel_id: "channel", user_id: "bob", message: "future", create_at: timestamp + 1000 },
+  };
+  const client = { kchat: { operations: { async getpostthread(request) { requests.push(request); return { posts }; } } } };
+  const inbound = normalizeKchatOutgoingWebhookPayload({ channel_id: "channel", post_id: "current", root_id: "root", user_id: "bob", text: "/hello", timestamp });
+  const runs = [], contexts = [];
+  await dispatchKchatInboundWebhookEvent({ cfg: {}, channelConfig: { responseMode: "all" }, runtime: createKchatRuntimeStub({ inboundRuns: runs, contextCalls: contexts, realContext: true }), inbound, client });
+  const turn = await runs[0].adapter.resolveTurn(runs[0].adapter.ingest());
+  assert.deepEqual(requests[0].path, { post_id: "root" });
+  assert.deepEqual(requests[0].query, { perPage: 12, fromCreateAt: timestamp, direction: "up" });
+  assert.ok(requests[0].signal instanceof AbortSignal);
+  assert.deepEqual(contexts[0].message.inboundHistory.map((entry) => entry.messageId), ["root", "earlier"]);
+  assert.match(contexts[0].message.bodyForAgent, /root text/);
+  assert.equal(contexts[0].message.commandBody, "/hello");
+  assert.deepEqual(contexts[0].sessionTranscript, { historyLimit: 12, historyKind: "recent" });
+  assert.match(turn.ctxPayload.BodyForAgent, /root text[\s\S]*earlier text[\s\S]*\/hello/);
+  assert.equal(turn.ctxPayload.CommandBody, "/hello");
+  assert.equal(turn.ctxPayload.SessionKey, "session-channel:thread:root");
+});
+
+test("kChat thread history failure and unavailable credentials leave the turn usable", async () => {
+  const { dispatchKchatInboundWebhookEvent, normalizeKchatOutgoingWebhookPayload } = await import("../index.js");
+  const inbound = normalizeKchatOutgoingWebhookPayload({ channel_id: "channel", post_id: "reply", root_id: "root", user_id: "bob", text: "hello", timestamp: 1710000000000 });
+  for (const client of [undefined, { kchat: { operations: { async getpostthread() { throw new Error("private server response"); } } } }]) {
+    const runs = [], contexts = [];
+    await dispatchKchatInboundWebhookEvent({ cfg: {}, channelConfig: { responseMode: "all" }, runtime: createKchatRuntimeStub({ inboundRuns: runs, contextCalls: contexts }), inbound, client });
+    await runs[0].adapter.resolveTurn(runs[0].adapter.ingest());
+    assert.deepEqual(contexts[0].message.inboundHistory, []);
+    assert.equal(contexts[0].message.bodyForAgent, "hello");
+  }
+});
+
+test("kChat WebSocket history uses the shared snapshot and bounded root fallback", async () => {
+  const { dispatchKchatWebSocketEvent } = await import("../index.js");
+  const runs = [], contexts = [], calls = [];
+  const client = { kchat: { operations: {
+    async getpostthread(request) { calls.push(request); return { posts: { earlier: { id: "earlier", root_id: "root", channel_id: "channel", user_id: "bob", message: "earlier", create_at: 1709999999000 } } }; },
+    async getpost(request) { calls.push(request); return { id: "root", channel_id: "channel", user_id: "alice", message: "root", create_at: 1709999998000 }; },
+  } } };
+  const frame = { event: "posted", data: { channel_name: "support", post: JSON.stringify({ id: "current", root_id: "root", channel_id: "channel", user_id: "bob", message: "hello", create_at: 1710000000000 }) }, broadcast: {}, seq: 1 };
+  await dispatchKchatWebSocketEvent({ cfg: {}, channelConfig: { responseMode: "all", websocketChannelScope: "all" }, runtime: createKchatRuntimeStub({ inboundRuns: runs, contextCalls: contexts }), frame, client });
+  await runs[0].adapter.resolveTurn(runs[0].adapter.ingest());
+  assert.deepEqual(contexts[0].message.inboundHistory.map((entry) => entry.messageId), ["root", "earlier"]);
+  assert.deepEqual(calls[1].path, { post_id: "root" });
+  assert.equal(calls[0].signal, calls[1].signal);
+});
