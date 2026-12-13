@@ -1,6 +1,6 @@
 {
   "name": "@opencow42/potassium-openclaw",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "description": "Native OpenClaw tools and skills for Infomaniak kDrive, Mail, kChat, URL shortener, and discovery workflows.",
   "license": "Apache-2.0",
@@ -64,7 +64,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "liquid-potassium": "0.4.0"
+    "liquid-potassium": "0.5.0"
   },
   "peerDependencies": {
     "openclaw": ">=2026.6.6"
