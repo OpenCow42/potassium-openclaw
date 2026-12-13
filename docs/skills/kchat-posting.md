@@ -62,7 +62,7 @@ back to a configured default channel.
 ## Configuration Pointers
 
 - `receiveMode`: `webhook`, `websocket`, `both`, or `disabled`.
-- `responseMode`: `mentions` by default, or `all` for deliberate global listen.
+- `responseMode`: `mentions` by default, `explicit_mentions` to require an `@` mention in every conversation, or `all` for deliberate global listen.
 - `defaultChannel`: default outbound destination for new posts, never a fallback
   for inbound replies missing channel context.
 - `typingIndicator`: enables native typing events during inbound replies.

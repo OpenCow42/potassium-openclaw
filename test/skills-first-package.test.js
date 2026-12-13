@@ -102,7 +102,7 @@ test("package declares a native OpenClaw plugin backed by the published liquid-p
   assert.equal(nativeManifest.channelConfigs?.kchat?.schema?.properties?.typingIndicator?.default, true);
   assert.equal(nativeManifest.channelConfigs?.kchat?.schema?.properties?.setOnlineOnReplyStart?.type, "boolean");
   assert.equal(nativeManifest.channelConfigs?.kchat?.schema?.properties?.receiveMode?.default, "webhook");
-  assert.deepEqual(nativeManifest.channelConfigs?.kchat?.schema?.properties?.responseMode?.enum, ["mentions", "all"]);
+  assert.deepEqual(nativeManifest.channelConfigs?.kchat?.schema?.properties?.responseMode?.enum, ["mentions", "explicit_mentions", "all"]);
   assert.equal(nativeManifest.channelConfigs?.kchat?.schema?.properties?.responseMode?.default, "mentions");
   assert.equal(nativeManifest.channelConfigs?.kchat?.schema?.properties?.mentionAliases?.items?.type, "string");
   assert.equal(nativeManifest.channelConfigs?.kchat?.schema?.properties?.ignoreSelfMessages?.type, "boolean");
@@ -169,7 +169,7 @@ test("runtime entry registers exactly the manifest tool contracts", async () => 
 
   assert.equal("token" in pluginModule.PotassiumPluginConfigJsonSchema.properties, false);
   assert.equal("token" in pluginModule.PotassiumKchatChannelConfigJsonSchema.properties, false);
-  assert.deepEqual(pluginModule.PotassiumKchatChannelConfigJsonSchema.properties.responseMode.enum, ["mentions", "all"]);
+  assert.deepEqual(pluginModule.PotassiumKchatChannelConfigJsonSchema.properties.responseMode.enum, ["mentions", "explicit_mentions", "all"]);
   assert.equal(pluginModule.PotassiumKchatChannelConfigJsonSchema.properties.responseMode.default, "mentions");
   assert.equal(pluginModule.PotassiumKchatChannelConfigJsonSchema.properties.mentionAliases.items.type, "string");
   assert.equal(pluginModule.PotassiumKchatChannelConfigJsonSchema.properties.ignoreSelfMessages.type, "boolean");
@@ -1362,6 +1362,78 @@ test("kChat inbound webhook response gate handles addressed and unaddressed mess
   assert.equal(allResponse.statusCode, 200);
   assert.deepEqual(JSON.parse(allResponse.body), { ok: true, status: "dispatched" });
   assert.equal(allRuns.length, 1);
+});
+
+test("explicit kChat mentions require an @ prefix in every conversation", async () => {
+  const { createPotassiumKchatWebhookHandler } = await import(pathToFileURL(join(repositoryRoot, "index.js")).href);
+  const inboundRuns = [];
+  const channelConfig = { responseMode: "explicit_mentions", mentionAliases: ["@Helper"] };
+  const handler = createPotassiumKchatWebhookHandler({
+    cfg: { channels: { kchat: channelConfig } }, channelConfig,
+    env: { INFOMANIAK_KCHAT_OUTGOING_WEBHOOK_TOKEN: "expected-placeholder" },
+    runtime: createKchatRuntimeStub({ inboundRuns }),
+    client: { kchat: { async getuser() { return { id: "bot-user", username: "Potassium.Bot", name: "Potassium Bot" }; } } },
+  });
+  const cases = [
+    [{ text: "please @potassium.bot help" }, true],
+    [{ text: "hello @POTASSIUM BOT!" }, true],
+    [{ text: "Helper, ask @helper please" }, true],
+    [{ text: "@helper please", root_id: "thread-root" }, true],
+    [{ text: "@helper please", channel_type: "D" }, true],
+    [{ text: "@helper please", channel_type: "G" }, true],
+    [{ text: "Potassium.Bot please" }, false],
+    [{ text: "@Potassium.Botextra" }, false],
+    [{ text: "x@Potassium.Bot" }, false],
+    [{ text: "continuation", root_id: "thread-root" }, false],
+    [{ text: "hello", channel_type: "D" }, false],
+    [{ text: "hello", channel_type: "G" }, false],
+    [{ text: "@helper loop", user_id: "bot-user", user_name: "Potassium.Bot" }, false],
+  ];
+  for (const [index, [payload, expected]] of cases.entries()) {
+    const before = inboundRuns.length;
+    const response = await invokeWebhookHandler(handler, {
+      contentType: "application/json",
+      body: JSON.stringify({ token: "expected-placeholder", channel_id: "channel-123", post_id: `strict-${index}`,
+        user_id: "human-user", user_name: "alice", ...payload }),
+    });
+    assert.equal(JSON.parse(response.body).status, expected ? "dispatched" : "dropped", JSON.stringify(payload));
+    assert.equal(inboundRuns.length, before + Number(expected));
+    if (expected) assert.equal(inboundRuns.at(-1).adapter.ingest().rawText, payload.text);
+  }
+  const selfAllowedRuns = [];
+  const selfAllowedConfig = { ...channelConfig, ignoreSelfMessages: false };
+  const selfAllowed = createPotassiumKchatWebhookHandler({
+    cfg: { channels: { kchat: selfAllowedConfig } }, channelConfig: selfAllowedConfig,
+    env: { INFOMANIAK_KCHAT_OUTGOING_WEBHOOK_TOKEN: "expected-placeholder" },
+    runtime: createKchatRuntimeStub({ inboundRuns: selfAllowedRuns }),
+    client: { kchat: { async getuser() { return { id: "bot-user", username: "Potassium.Bot" }; } } },
+  });
+  const response = await invokeWebhookHandler(selfAllowed, { contentType: "application/json", body: JSON.stringify({
+    token: "expected-placeholder", channel_id: "channel-123", post_id: "strict-self-allowed", user_id: "bot-user", text: "@helper hello",
+  }) });
+  assert.equal(JSON.parse(response.body).status, "dispatched");
+  assert.equal(selfAllowedRuns.length, 1);
+});
+
+test("explicit kChat mentions keep the self-message guard when identity lookup fails", async () => {
+  const { dispatchKchatWebSocketEvent } = await import(pathToFileURL(join(repositoryRoot, "index.js")).href);
+  const channelConfig = { responseMode: "explicit_mentions", mentionAliases: ["@Helper"], websocketChannelScope: "all" };
+  const inboundRuns = [];
+  const result = await dispatchKchatWebSocketEvent({
+    cfg: { channels: { kchat: channelConfig } },
+    channelConfig,
+    runtime: createKchatRuntimeStub({ inboundRuns }),
+    frame: {
+      event: "posted",
+      data: { post: JSON.stringify({ id: "post-123", channel_id: "channel-123", user_id: "user-123", message: "@helper hello" }) },
+      broadcast: {},
+      seq: 1,
+    },
+    client: { kchat: { async getuser() { throw new Error("fixture identity lookup failed"); } } },
+  });
+  assert.equal(result.dispatched, false);
+  assert.equal(result.reason, "identity_unavailable");
+  assert.equal(inboundRuns.length, 0);
 });
 
 test("kChat inbound webhook response gate caches identity per handler", async () => {

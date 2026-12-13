@@ -52,16 +52,19 @@ of these signals is present:
 - the payload is a direct message or group direct message and includes a
   supported channel type.
 
+Set `responseMode: "explicit_mentions"` to require an explicit `@` mention of
+the authenticated username, display name, or configured alias anywhere in the
+message. This requirement applies to channels, threads, and direct or group
+messages.
+
 Set `responseMode: "all"` explicitly when the install should keep the
 global-listen behavior and dispatch every accepted inbound kChat message.
 Channel selection, ignored senders, duplicate suppression, and missing reply
 context checks still apply before dispatch.
 
-In mention mode, Potassium ignores messages from the authenticated kChat account
-by default to avoid self-reply loops. Set `ignoreSelfMessages` explicitly when a
-deployment needs to override that default. The full original kChat message text
-is preserved for OpenClaw when a message is dispatched; mention text is not
-stripped or rewritten.
+Both mention modes ignore messages from the authenticated kChat account by
+default to avoid self-reply loops. `ignoreSelfMessages` overrides that default.
+Potassium forwards the original message to OpenClaw, including its mention text.
 
 ## Minimal WebSocket Config
 
@@ -117,15 +120,16 @@ and optional status updates.
   `setOnline` is `true`.
 - `receiveMode`: `webhook`, `websocket`, `both`, or `disabled`. Defaults to
   `webhook`.
-- `responseMode`: `mentions` or `all`. Defaults to `mentions`, where Potassium
+- `responseMode`: `mentions`, `explicit_mentions`, or `all`. Defaults to `mentions`, where Potassium
   responds only when the authenticated account or a configured alias is
   addressed, when the message is in an existing thread, or when a DM/group-DM
-  payload includes its channel type. Set `all` explicitly for global-listen
+  payload includes its channel type. Use `explicit_mentions` to require an
+  `@` prefix in all conversation types. Set `all` explicitly for global-listen
   behavior across every accepted inbound message.
 - `mentionAliases`: additional complete mention or address aliases that should
   be treated as addressing this kChat account.
 - `ignoreSelfMessages`: overrides self-message filtering. When omitted,
-  self-message filtering is enabled in `responseMode: "mentions"` and disabled
+  self-message filtering is enabled in both mention modes and disabled
   in `responseMode: "all"`.
 - `websocketProtocol`: `infomaniak-echo` for hosted kChat, or `mattermost` for a
   plain Mattermost `/api/v4/websocket` server. Defaults to `infomaniak-echo`.

@@ -24,7 +24,7 @@ const KCHAT_WEBHOOK_BODY_TIMEOUT_MS = 5000;
 const DEFAULT_KCHAT_RECEIVE_MODE = "webhook";
 const KCHAT_RECEIVE_MODES = new Set(["webhook", "websocket", "both", "disabled"]);
 const DEFAULT_KCHAT_RESPONSE_MODE = "mentions";
-const KCHAT_RESPONSE_MODES = new Set(["mentions", "all"]);
+const KCHAT_RESPONSE_MODES = new Set(["mentions", "explicit_mentions", "all"]);
 const DEFAULT_KCHAT_WEBSOCKET_RECONNECT_INITIAL_MS = 1000;
 const DEFAULT_KCHAT_WEBSOCKET_RECONNECT_MAX_MS = 30000;
 const DEFAULT_KCHAT_WEBSOCKET_PROTOCOL = "infomaniak-echo";
@@ -96,10 +96,10 @@ export const PotassiumKchatChannelConfigJsonSchema = {
     },
     responseMode: {
       type: "string",
-      enum: ["mentions", "all"],
+      enum: ["mentions", "explicit_mentions", "all"],
       default: DEFAULT_KCHAT_RESPONSE_MODE,
       description:
-        "Inbound response mode preference. Use mentions to respond only when addressed, or all to respond to every accepted inbound message.",
+        "Inbound response mode. Use mentions for addressed messages, explicit_mentions to require an @mention, or all for every accepted message.",
     },
     mentionAliases: {
       type: "array",
@@ -2305,7 +2305,7 @@ export function resolveKchatMentionAliases(identity = {}, channelConfig = {}) {
   ]);
 }
 
-export function matchKchatMentionAlias(message, aliases) {
+export function matchKchatMentionAlias(message, aliases, { requireAt = false } = {}) {
   const text = readOptionalString(message);
   if (!text) {
     return undefined;
@@ -2317,7 +2317,7 @@ export function matchKchatMentionAlias(message, aliases) {
     .sort((left, right) => right.alias.length - left.alias.length || left.index - right.index);
 
   for (const { alias } of sortedAliases) {
-    const match = createKchatMentionAliasRegExp(alias).exec(text);
+    const match = createKchatMentionAliasRegExp(alias, requireAt).exec(text);
     if (match) {
       const token = match[1];
       return {
@@ -2404,9 +2404,10 @@ async function resolveKchatInboundResponseGate({
   const existingThread = hasKchatExistingThread(inbound);
   const directOrGroupDm = isKchatDirectOrGroupDm(inbound);
   const configuredAliases = resolveKchatConfiguredMentionAliases(channelConfig);
-  const addressedByConfiguredAlias = isKchatMessageAddressedToAliases(resolveKchatInboundMessageText(inbound), configuredAliases);
-  const addressedWithoutIdentity = existingThread || directOrGroupDm || addressedByConfiguredAlias;
-  const needsIdentity = ignoreSelfMessages || (responseMode === "mentions" && !addressedWithoutIdentity);
+  const requireAt = responseMode === "explicit_mentions";
+  const addressedByConfiguredAlias = Boolean(matchKchatMentionAlias(resolveKchatInboundMessageText(inbound), configuredAliases, { requireAt }));
+  const addressedWithoutIdentity = (!requireAt && (existingThread || directOrGroupDm)) || addressedByConfiguredAlias;
+  const needsIdentity = ignoreSelfMessages || (responseMode !== "all" && !addressedWithoutIdentity);
   let identity;
 
   if (needsIdentity) {
@@ -2421,6 +2422,9 @@ async function resolveKchatInboundResponseGate({
     });
 
     if (!identity) {
+      if (requireAt && ignoreSelfMessages) {
+        return { dispatched: false, reason: "identity_unavailable" };
+      }
       return addressedWithoutIdentity ? { dispatched: true } : { dispatched: false, reason: "not_addressed" };
     }
 
@@ -2438,14 +2442,14 @@ async function resolveKchatInboundResponseGate({
   }
 
   const aliases = resolveKchatMentionAliases(identity, channelConfig);
-  return isKchatMessageAddressedToAliases(resolveKchatInboundMessageText(inbound), aliases)
+  return matchKchatMentionAlias(resolveKchatInboundMessageText(inbound), aliases, { requireAt })
     ? { dispatched: true }
     : { dispatched: false, reason: "not_addressed" };
 }
 
 function resolveKchatIgnoreSelfMessages(channelConfig, responseMode) {
   const configured = readOptionalBoolean(isRecord(channelConfig) ? channelConfig.ignoreSelfMessages : undefined);
-  return configured ?? responseMode === "mentions";
+  return configured ?? responseMode !== "all";
 }
 
 async function resolveKchatResponseGateIdentity({ channelConfig, client, createClient, fetch, token, log, responseGateState }) {
@@ -2564,9 +2568,9 @@ function normalizeKchatMentionAlias(value) {
   return readOptionalString(alias.startsWith("@") ? alias.slice(1) : alias);
 }
 
-function createKchatMentionAliasRegExp(alias) {
+function createKchatMentionAliasRegExp(alias, requireAt = false) {
   const escapedAlias = escapeRegExp(alias);
-  return new RegExp(`(?<![\\p{L}\\p{N}_.@-])(@?${escapedAlias})(?=$|[^\\p{L}\\p{N}_.@-]|\\.(?=$|[^\\p{L}\\p{N}_-]))`, "iu");
+  return new RegExp(`(?<![\\p{L}\\p{N}_.@-])(${requireAt ? "@" : "@?"}${escapedAlias})(?=$|[^\\p{L}\\p{N}_.@-]|\\.(?=$|[^\\p{L}\\p{N}_-]))`, "iu");
 }
 
 function resolveProviderChannelId(value) {

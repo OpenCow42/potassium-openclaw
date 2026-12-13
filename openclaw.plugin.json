@@ -147,10 +147,11 @@
             "type": "string",
             "enum": [
               "mentions",
+              "explicit_mentions",
               "all"
             ],
             "default": "mentions",
-            "description": "Inbound response mode preference. Use mentions to respond only when addressed, or all to respond to every accepted inbound message."
+            "description": "Inbound response mode. Use mentions for addressed messages, explicit_mentions to require an @mention, or all for every accepted message."
           },
           "mentionAliases": {
             "type": "array",
