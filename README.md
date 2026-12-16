@@ -36,7 +36,7 @@ services without hand-rolling HTTP calls or exposing credentials in prompts.
 | --- | --- |
 | Discovery | List available domains, search operation metadata, describe API capabilities, and discover reviewed workflow coverage. |
 | kDrive | Resolve drives and folders, create files and directories, upload local files, and read file hashes with liquid-potassium 0.4.0 or later. |
-| Mail | Read and manage mailbox content through the Mail application API. List, create, and delete Mail Hosting aliases with liquid-potassium 0.4.0 or later. |
+| Mail | Manage mailbox content and Mail Hosting aliases. [Organize folders and incoming mail](docs/skills/mail-handling.md#organize-folders-and-incoming-mail) with standard rules and named Sieve scripts. |
 | kChat | Post text or media, reply in threads, receive webhook or WebSocket events, publish typing indicators, and preserve inbound reply context. |
 | URL shortener | Check quota, list short links, create `chk.me` links, and update expiration dates. |
 | Policy | Apply domain allowlists, operation allowlists or denylists, and mutation blocking before SDK calls run. |
@@ -70,7 +70,7 @@ openclaw plugins enable potassium
 Install from a pinned GitHub release or tag:
 
 ```sh
-openclaw plugins install git:github.com/OpenCow42/potassium-openclaw@0.6.4
+openclaw plugins install git:github.com/OpenCow42/potassium-openclaw@0.7.0
 openclaw plugins enable potassium
 ```
 

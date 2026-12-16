@@ -1,6 +1,6 @@
 ---
 name: mail-handling
-description: Read or manage Infomaniak mailbox content, drafts, and folders, work with Mail Hosting aliases, or investigate sent and received delivery status using Potassium's native OpenClaw tools.
+description: Read or manage Infomaniak mailbox content and drafts, organize folders and incoming mail with standard rules or named Sieve scripts, manage Mail Hosting aliases, or investigate delivery status using Potassium's native OpenClaw tools.
 homepage: https://github.com/OpenCow42/potassium-openclaw
 user-invocable: true
 metadata: {"openclaw":{"requires":{"config":["plugins.entries.potassium.enabled"],"env":["INFOMANIAK_TOKEN"]},"primaryEnv":"INFOMANIAK_TOKEN"}}
@@ -8,7 +8,7 @@ metadata: {"openclaw":{"requires":{"config":["plugins.entries.potassium.enabled"
 
 # Mail Handling
 
-Use `infomaniak_mail_application` for mailbox content and `infomaniak_workflow_run` for Mail Hosting aliases and delivery diagnostics.
+Use `infomaniak_mail_application` for mailbox content. Use `infomaniak_workflow_run` for folder management, incoming mail organization, Mail Hosting aliases, and delivery diagnostics.
 
 ## Safety
 
@@ -19,6 +19,28 @@ Use `infomaniak_mail_application` for mailbox content and `infomaniak_workflow_r
 - Treat draft creation/update/delete/scheduling, send cancellation, and message moves as mutations.
 - Modify Mail only when the user explicitly requested it.
 - Do not expose full message bodies unless the user asked to read them; summarize sender, subject, date, folder, unread state, and relevant ids by default.
+
+## Organize Folders and Incoming Mail
+
+Enabled rules and Sieve scripts run on future deliveries at Infomaniak. Use `moveMessages` to file existing messages. Keep mailbox lists, rule details, and Sieve source private.
+
+1. Use `infomaniak_workflow_list` and `infomaniak_workflow_describe` in the `mail` domain. Describe each requested action before running it. If `allowedOperations` is configured, it must include every ID in the action's `operationIds`, including preflight reads and the write even for a preview. A deny on any listed operation blocks the workflow. Report policy denials and stop that workflow.
+2. Resolve one exact linked mailbox with `listUserMailboxes`. Use its `uuid` as `mailbox_uuid` for folder workflows, and `hosting_id` as `service_mail` plus the mailbox username as `mailbox` for standard rules and Sieve scripts. Resolve ambiguity before proceeding.
+3. Before changing anything, state the intended effect and target. The plugin blocks mutations by default. A permitted mutation or preview needs `blockMutating: false` and top-level `confirm_mutating: true`. Use `input.dry_run: true` to run preflight without applying the change. Where the workflow requires `input.confirm: true`, including for a preview, set it only after the user explicitly approves the specific effect. Verify the resulting state after applying a change.
+
+### Folders
+
+Use `listFolders` and `getFolder` to resolve the current ID or exact full path. `createFolder` takes a leaf name and an optional parent ID or path. Use `if_not_exists: true` to reuse an exact existing folder. `renameFolder`, `moveFolder`, and `deleteFolder` require `input.confirm: true`. A move requires an existing parent, and deletion is limited to empty custom leaf folders. Refresh after mutations because folder IDs can change.
+
+### Standard Rules
+
+Use `listFilters` to inspect current order and check that `data.use_scripts` is `false` before writing. Use exact destination names from `listFilterFolders` for `move` or `copy`. Create rules disabled with `createFilter`, inspect them with `getFilter`, and enable only after reviewing conditions, actions, and execution order. Use `updateFilter` for partial edits. An included condition or action array replaces that list. `reorderFilters` requires every current rule name exactly once and `input.confirm: true`. Deletion and creating, updating, or enabling rules that forward or discard mail also require `input.confirm: true`.
+
+### Named Sieve Scripts
+
+Use `listSieveScripts` to check that `data.use_scripts` is `true` and `data.prevent_script` is `false` before writing. Sieve availability depends on the mailbox plan. Workflows cannot switch modes. Use `getSieveScript` or `exportSieveScript` for the exact named script's `data.content`. `createSieveScript` and `importSieveScript` take a nonblank source string in `input.content` and create disabled scripts. `updateSieveScript` replaces the source and preserves activation. Updating, enabling, and deleting require `input.confirm: true`. Check for another enabled script before attempting activation. A dry run checks preflight conditions. The server checks Sieve syntax on submission.
+
+See the [Mail handling guide](../../docs/skills/mail-handling.md#organize-folders-and-incoming-mail) for native tool examples.
 
 ## Mail Hosting Aliases
 

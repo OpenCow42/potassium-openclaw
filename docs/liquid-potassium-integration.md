@@ -5,16 +5,16 @@
 Use `liquid-potassium` as a Node dependency pinned to the published npm package version:
 
 ```json
-"liquid-potassium": "0.5.1"
+"liquid-potassium": "0.6.0"
 ```
 
-The package is published at <https://www.npmjs.com/package/liquid-potassium/v/0.5.1>.
+The package is published at <https://www.npmjs.com/package/liquid-potassium/v/0.6.0>.
 
 ## Published Package Requirements
 
 OpenClaw installs may run dependency installation with lifecycle scripts disabled. The published `liquid-potassium` package must therefore include built runtime output instead of relying on `prepare` or another install-time build.
 
-Version `0.5.1` includes built runtime files for the OpenClaw entrypoints and kChat WebSocket helpers, so imports such as `liquid-potassium/openclaw/tools` work without install-time build scripts. The SDK and plugin declare OpenClaw as an optional peer. The plugin uses the host supplied by OpenClaw at runtime.
+Version `0.6.0` includes built runtime files for the OpenClaw entrypoints and kChat WebSocket helpers, so imports such as `liquid-potassium/openclaw/tools` work without install-time build scripts. The SDK and plugin declare OpenClaw as an optional peer. The plugin uses the host supplied by OpenClaw at runtime.
 
 It also includes the refreshed Infomaniak operation catalog, the kDrive v3 file-hash workflow, and the Mail Hosting v2 alias workflows.
 
