@@ -49,7 +49,7 @@ test("package declares a native OpenClaw plugin backed by the published liquid-p
   assert.equal(packageJson.name, "@opencow42/potassium-openclaw");
   assert.equal(packageLock.name, packageJson.name);
   assert.equal(packageLock.packages?.[""]?.name, packageJson.name);
-  assert.equal(packageJson.version, "0.7.0");
+  assert.equal(packageJson.version, "0.7.1");
   assert.equal(packageLock.version, packageJson.version);
   assert.equal(packageLock.packages?.[""]?.version, packageJson.version);
   assert.equal(packageJson.description, packageDescription);
@@ -72,7 +72,7 @@ test("package declares a native OpenClaw plugin backed by the published liquid-p
   assert.equal(packageJson.openclaw?.install?.defaultChoice, "clawhub");
   assert.equal(packageJson.openclaw?.install?.minHostVersion, ">=2026.6.6");
   const sdkVersion = packageJson.dependencies?.["liquid-potassium"];
-  assert.equal(sdkVersion, "0.6.0");
+  assert.equal(sdkVersion, "0.6.1");
   assert.equal(packageLock.packages?.[""]?.dependencies?.["liquid-potassium"], sdkVersion);
   assert.equal(packageLock.packages?.["node_modules/liquid-potassium"]?.version, sdkVersion);
   assert.equal(packageJson.peerDependencies?.openclaw, ">=2026.6.6");
@@ -1731,7 +1731,7 @@ test("kChat WebSocket helpers derive URLs and normalize posted events", async ()
 
   assert.equal(
     resolveKchatWebSocketUrl({ teamName: "main-team" }),
-    "wss://websocket.kchat.infomaniak.com/app/kchat-key?protocol=7&client=liquid-potassium&version=0.3.0&flash=false",
+    "wss://websocket.kchat.infomaniak.com/app/kchat-key?protocol=7&client=liquid-potassium&version=0.6.1&flash=false",
   );
   assert.equal(
     resolveKchatWebSocketUrl({ websocketProtocol: "mattermost", apiBaseUrl: "http://localhost:8065/custom/path?ignored=true" }),
@@ -3069,7 +3069,7 @@ test("kChat Infomaniak Echo WebSocket subscribes and dispatches posted events", 
   const socket = MockWebSocket.instances[0];
   assert.equal(
     socket.url,
-    "wss://websocket.kchat.infomaniak.com/app/kchat-key?protocol=7&client=liquid-potassium&version=0.3.0&flash=false",
+    "wss://websocket.kchat.infomaniak.com/app/kchat-key?protocol=7&client=liquid-potassium&version=0.6.1&flash=false",
   );
 
   socket.emitMessage(
